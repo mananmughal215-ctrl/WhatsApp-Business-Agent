@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp AI Agent - Chat Simulator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #d1d7db;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .phone {
+      width: 100%;
+      max-width: 420px;
+      height: 760px;
+      max-height: 95vh;
+      background: #efeae2;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+    }
+    .header {
+      background: #075e54;
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: #25d366; display: flex; align-items: center; justify-content: center;
+      font-weight: 700;
+    }
+    .header-info { flex: 1; }
+    .header-info .name { font-weight: 600; }
+    .header-info .status { font-size: 12px; opacity: 0.85; }
+    .reset-btn {
+      background: transparent; border: 1px solid rgba(255,255,255,0.5);
+      color: #fff; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .bubble {
+      max-width: 80%;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.4;
+      white-space: pre-line;
+      box-shadow: 0 1px 1px rgba(0,0,0,0.08);
+      word-wrap: break-word;
+    }
+    .bubble.customer { align-self: flex-end; background: #d9fdd3; border-top-right-radius: 2px; }
+    .bubble.agent { align-self: flex-start; background: #fff; border-top-left-radius: 2px; }
+    .bubble .time { display: block; text-align: right; font-size: 11px; color: #667781; margin-top: 4px; }
+    .typing { align-self: flex-start; background: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13px; color: #667781; }
+    .quick {
+      display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 10px;
+      background: #f0f2f5; border-top: 1px solid #e0e0e0;
+    }
+    .quick button {
+      background: #fff; border: 1px solid #25d366; color: #075e54;
+      border-radius: 16px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+    }
+    .quick button:hover { background: #e7fce3; }
+    .input-bar { display: flex; gap: 8px; padding: 10px; background: #f0f2f5; }
+    .input-bar input {
+      flex: 1; padding: 10px 14px; border: none; border-radius: 20px; font-size: 14px;
+    }
+    .input-bar input:focus { outline: 2px solid #25d366; }
+    .send-btn {
+      background: #075e54; color: #fff; border: none; border-radius: 50%;
+      width: 42px; height: 42px; cursor: pointer; font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="header">
+    <div class="avatar">AI</div>
+    <div class="header-info">
+      <div class="name">Aap ka Store</div>
+      <div class="status">AI Agent online</div>
+    </div>
+    <button class="reset-btn" onclick="resetChat()">Reset</button>
+  </div>
+
+  <div class="messages" id="messages"></div>
+  <div class="quick" id="quick"></div>
+
+  <form class="input-bar" onsubmit="onSend(event)">
+    <input id="input" placeholder="Message likhein..." autocomplete="off" />
+    <button class="send-btn" type="submit">&#10148;</button>
+  </form>
+</div>
+
+<script>
+  const API_BASE = "http://127.0.0.1:8001";
+  const token = localStorage.getItem("wa_token");
+
+  const MENU = ["Products dekhein", "Order karein", "Order track karein", "Return/Refund"];
+  const MENU_TEXT =
+    "Main aap ki kya madad kar sakta hoon?\n" +
+    "1. Products dekhein\n2. Order karein\n3. Order track karein\n4. Return/Refund";
+  const LOGIN_TEXT = "Pehle dashboard par login karein:\nhttp://127.0.0.1:8001/ui/index.html";
+
+  let state = { step: "idle", draft: {} };
+  let cachedProducts = [];
+
+  const messagesEl = document.getElementById("messages");
+  const quickEl = document.getElementById("quick");
+
+  // ================= UI HELPERS =================
+  function now() {
+    return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function addBubble(text, sender) {
+    const div = document.createElement("div");
+    div.className = "bubble " + sender;
+    div.textContent = text;
+    const t = document.createElement("span");
+    t.className = "time";
+    t.textContent = now();
+    div.appendChild(t);
+    messagesEl.appendChild(div);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function showTyping() {
+    const t = document.createElement("div");
+    t.className = "typing";
+    t.id = "typing";
+    t.textContent = "typing...";
+    messagesEl.appendChild(t);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function hideTyping() {
+    const t = document.getElementById("typing");
+    if (t) t.remove();
+  }
+
+  function setQuick(options) {
+    quickEl.innerHTML = "";
+    options.forEach(opt => {
+      const b = document.createElement("button");
+      b.textContent = opt;
+      b.onclick = () => handleUserInput(opt);
+      quickEl.appendChild(b);
+    });
+  }
+
+  function agentSay(text, quickOptions = []) {
+    showTyping();
+    return new Promise(resolve => {
+      setTimeout(() => {
+        hideTyping();
+        addBubble(text, "agent");
+        setQuick(quickOptions);
+        resolve();
+      }, 500);
+    });
+  }
+
+  // ================= API =================
+  async function api(path, options = {}) {
+    if (!token) throw new Error("Pehle dashboard par login karein");
+    const res = await fetch(API_BASE + path, {
+      ...options,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }
+    });
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      const detail = data && data.detail
+        ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail))
+        : "Kuch masla hua";
+      throw new Error(detail);
+    }
+    return data;
+  }
+
+  async function fetchProducts() {
+    cachedProducts = await api("/products/");
+    return cachedProducts;
+  }
+
+  // ================= AGENT LOGIC =================
+  async function handleUserInput(raw) {
+    const text = raw.trim();
+    if (!text) return;
+    addBubble(text, "customer");
+    setQuick([]);
+
+    if (!token) return agentSay(LOGIN_TEXT);
+
+    try {
+      if (state.step !== "idle") return await handleFlow(text);
+
+      const lower = text.toLowerCase();
+
+      if (/^(hi|hello|hey|salam|assalam|aoa|hlo)/.test(lower)) {
+        return agentSay("Walaikum assalam! Khush amdeed.\n\n" + MENU_TEXT, MENU);
+      }
+      if (lower.includes("product") || lower.includes("price") || lower === "1") {
+        return await showProducts();
+      }
+      if (lower.includes("track") || lower === "3") {
+        state = { step: "track_id", draft: {} };
+        return agentSay("Apna Order ID bhejein (jaise 5 ya #5).");
+      }
+      if (lower.includes("refund") || lower.includes("return") || lower === "4") {
+        state = { step: "return_id", draft: {} };
+        return agentSay("Return ke liye Order ID bhejein (sirf delivered orders par return hota hai).");
+      }
+      if (lower.includes("order") || lower === "2") {
+        return await startOrder();
+      }
+      return agentSay("Maaf kijiye, samajh nahi aya.\n\n" + MENU_TEXT, MENU);
+    } catch (err) {
+      state = { step: "idle", draft: {} };
+      return agentSay("Masla aya: " + err.message, MENU);
+    }
+  }
+
+  async function showProducts() {
+    const list = await fetchProducts();
+    if (list.length === 0) return agentSay("Abhi koi product available nahi.", MENU);
+    const text = list.map((p, i) =>
+      `${i + 1}. ${p.name}\n   PKR ${p.price} | ${p.stock > 0 ? "Stock: " + p.stock : "Out of stock"}`
+    ).join("\n\n");
+    return agentSay("Hamare products:\n\n" + text + "\n\nOrder ke liye 'Order karein' likhein.", ["Order karein", "Menu"]);
+  }
+
+  async function startOrder() {
+    const list = await fetchProducts();
+    const available = list.filter(p => p.stock > 0);
+    if (available.length === 0) return agentSay("Abhi sab products out of stock hain.", MENU);
+
+    state = { step: "order_product", draft: { options: available } };
+    const text = available.map((p, i) => `${i + 1}. ${p.name} - PKR ${p.price}`).join("\n");
+    return agentSay("Kaun sa product chahiye? Number ya naam bhejein:\n\n" + text, available.map(p => p.name));
+  }
+
+  async function handleFlow(text) {
+    const lower = text.toLowerCase();
+
+    if (lower === "menu" || lower === "cancel") {
+      state = { step: "idle", draft: {} };
+      return agentSay(MENU_TEXT, MENU);
+    }
+
+    const d = state.draft;
+
+    switch (state.step) {
+      case "order_product": {
+        const p = d.options.find((x, i) => x.name.toLowerCase() === lower || String(i + 1) === lower);
+        if (!p) return agentSay("Ye product nahi mila. List se naam ya number bhejein.", d.options.map(x => x.name));
+        d.product = p;
+        state.step = "order_qty";
+        return agentSay(`Kitne pieces chahiye? (Stock: ${p.stock})`, ["1", "2", "3"]);
+      }
+
+      case "order_qty": {
+        const qty = parseInt(text, 10);
+        if (isNaN(qty) || qty < 1) return agentSay("Sahi quantity likhein (jaise 2).");
+        if (qty > d.product.stock) return agentSay(`Sirf ${d.product.stock} pieces available hain.`);
+        d.qty = qty;
+        state.step = "order_phone";
+        return agentSay("Apna WhatsApp number bhejein (jaise 03001234567).");
+      }
+
+      case "order_phone": {
+        const phone = text.replace(/[^\d+]/g, "");
+        if (phone.length < 10) return agentSay("Sahi number likhein (kam az kam 10 digits).");
+
+        const order = await api("/orders/", {
+          method: "POST",
+          body: JSON.stringify({ customer_phone: phone, product_id: d.product.id, quantity: d.qty })
+        });
+
+        const total = d.product.price * d.qty;
+        state = { step: "idle", draft: {} };
+        return agentSay(
+          `Shukriya! Aap ka order confirm ho gaya.\n\n` +
+          `Order ID: #${order.id}\n` +
+          `Product: ${d.product.name} x ${d.qty}\n` +
+          `Total: PKR ${total}\n\n` +
+          `Tracking ke liye ye ID save rakhein.`,
+          MENU
+        );
+      }
+
+      case "track_id": {
+        const id = parseInt(text.replace(/\D/g, ""), 10);
+        state = { step: "idle", draft: {} };
+        const orders = await api("/orders/");
+        const o = orders.find(x => x.id === id);
+        if (!o) return agentSay("Ye Order ID nahi mili. Dobara check karein.", MENU);
+
+        const products = cachedProducts.length ? cachedProducts : await fetchProducts();
+        const p = products.find(x => x.id === o.product_id);
+        return agentSay(
+          `Order #${o.id}\nProduct: ${p ? p.name : "-"}\nStatus: ${o.status}`,
+          MENU
+        );
+      }
+
+      case "return_id": {
+        const id = parseInt(text.replace(/\D/g, ""), 10);
+        const orders = await api("/orders/");
+        const o = orders.find(x => x.id === id);
+        if (!o) return agentSay("Ye Order ID nahi mili.", ["Menu"]);
+        if (o.status !== "delivered") {
+          state = { step: "idle", draft: {} };
+          return agentSay(`Return sirf delivered orders ka ho sakta hai. Is order ka status: ${o.status}`, MENU);
+        }
+        d.orderId = o.id;
+        state.step = "return_reason";
+        return agentSay("Return ki wajah bataein.", ["Damaged", "Galat item", "Pasand nahi aya"]);
+      }
+
+      case "return_reason": {
+        const r = await api("/returns/", {
+          method: "POST",
+          body: JSON.stringify({ order_id: d.orderId, reason: text })
+        });
+        state = { step: "idle", draft: {} };
+        return agentSay(
+          `Return request register ho gayi.\n` +
+          `Return ID: #${r.id}\n` +
+          `Order: #${r.order_id}\n` +
+          `Wajah: ${r.reason}\n\n` +
+          `Hamari team jald aap se rabta karegi.`,
+          MENU
+        );
+      }
+    }
+  }
+
+  // ================= FORM & INIT =================
+  function onSend(e) {
+    e.preventDefault();
+    const input = document.getElementById("input");
+    const val = input.value;
+    input.value = "";
+    if (val.trim()) handleUserInput(val);
+  }
+
+  function resetChat() {
+    state = { step: "idle", draft: {} };
+    messagesEl.innerHTML = "";
+    start();
+  }
+
+  function start() {
+    if (!token) return agentSay(LOGIN_TEXT);
+    return agentSay("Assalam o Alaikum! Khush amdeed.\n\n" + MENU_TEXT, MENU);
+  }
+
+  start();
+</script>
+</body>
+</html>

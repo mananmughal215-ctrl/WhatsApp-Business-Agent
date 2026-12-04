@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp Business AI Agent</title>
+  <style>
+    :root {
+      --primary: #25d366;
+      --primary-dark: #128c7e;
+      --bg: #f0f2f5;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #dc2626;
+      --sidebar: #111b21;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+
+    .auth-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+      padding: 20px;
+    }
+    .auth-card {
+      background: var(--card);
+      width: 100%;
+      max-width: 400px;
+      border-radius: 14px;
+      padding: 32px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    }
+    .auth-card h1 { font-size: 22px; margin-bottom: 4px; }
+    .auth-card p.sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+    .tab-btn {
+      flex: 1; padding: 10px; border: 1px solid var(--border);
+      background: #fff; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+    input, textarea, select {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 14px; font-family: inherit;
+    }
+    input:focus, textarea:focus, select:focus { outline: 2px solid var(--primary); border-color: transparent; }
+    .btn {
+      width: 100%; margin-top: 18px; padding: 11px; border: none; border-radius: 8px;
+      background: var(--primary-dark); color: #fff; font-weight: 600; cursor: pointer; font-size: 15px;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-sm { width: auto; margin-top: 0; padding: 8px 14px; font-size: 13px; }
+    .btn-danger { background: var(--danger); }
+    .btn-wide { max-width: 220px; }
+    .msg { margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+    .msg.error { background: #fee2e2; color: var(--danger); }
+    .msg.success { background: #dcfce7; color: #166534; }
+
+    .layout { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 240px; background: var(--sidebar); color: #e9edef;
+      padding: 20px 0; flex-shrink: 0; display: flex; flex-direction: column;
+    }
+    .brand { padding: 0 20px 20px; font-size: 17px; font-weight: 700; color: var(--primary); border-bottom: 1px solid #222d34; }
+    .nav-item {
+      padding: 12px 20px; cursor: pointer; font-size: 14px; color: #aebac1;
+      border-left: 3px solid transparent;
+    }
+    .nav-item:hover { background: #202c33; color: #fff; }
+    .nav-item.active { background: #202c33; color: #fff; border-left-color: var(--primary); }
+    .sidebar-footer { margin-top: auto; padding: 20px; }
+    .main { flex: 1; padding: 28px; overflow-x: auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+    .topbar h2 { font-size: 22px; }
+    .user-chip { font-size: 14px; color: var(--muted); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid var(--border);
+    }
+    .card h3 { font-size: 15px; margin-bottom: 8px; }
+    .card .big { font-size: 28px; font-weight: 700; color: var(--primary-dark); }
+    .card .muted { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .card-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .badge.on { background: #dcfce7; color: #166534; }
+    .badge.off { background: #fee2e2; color: #991b1b; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 13px; }
+
+    .flow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .flow-step {
+      padding: 10px 14px; background: #ecfdf5; border: 1px solid #a7f3d0;
+      border-radius: 8px; font-size: 13px; font-weight: 600; color: #065f46;
+    }
+    .flow-arrow { color: var(--muted); }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 800px) {
+      .layout { flex-direction: column; }
+      .sidebar { width: 100%; flex-direction: row; overflow-x: auto; padding: 0; }
+      .brand { display: none; }
+      .nav-item { border-left: none; border-bottom: 3px solid transparent; white-space: nowrap; }
+      .nav-item.active { border-bottom-color: var(--primary); }
+      .sidebar-footer { display: none; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============ AUTH SCREEN ============ -->
+  <div id="authScreen" class="auth-wrapper">
+    <div class="auth-card">
+      <h1>WhatsApp AI Agent</h1>
+      <p class="sub">Apna business dashboard access karein</p>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="tabLogin" onclick="switchAuthTab('login')">Login</button>
+        <button class="tab-btn" id="tabRegister" onclick="switchAuthTab('register')">Register</button>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <label for="loginEmail">Email</label>
+        <input type="email" id="loginEmail" required />
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" required />
+        <button class="btn" type="submit" id="loginBtn">Login</button>
+      </form>
+
+      <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+        <label for="regEmail">Email</label>
+        <input type="email" id="regEmail" required />
+        <label for="regPassword">Password</label>
+        <input type="password" id="regPassword" minlength="6" required />
+        <button class="btn" type="submit" id="registerBtn">Register</button>
+      </form>
+
+      <div id="authMsg" class="msg hidden"></div>
+    </div>
+  </div>
+
+  <!-- ============ DASHBOARD ============ -->
+  <div id="dashScreen" class="layout hidden">
+    <aside class="sidebar">
+      <div class="brand">WA AI Agent</div>
+      <div class="nav-item active" data-view="dashboard" onclick="showView('dashboard')">Dashboard</div>
+      <div class="nav-item" data-view="whatsapp" onclick="showView('whatsapp')">WhatsApp API</div>
+      <div class="nav-item" data-view="products" onclick="showView('products')">Products</div>
+      <div class="nav-item" data-view="orders" onclick="showView('orders')">Orders</div>
+      <div class="nav-item" data-view="returns" onclick="showView('returns')">Returns</div>
+      <div class="nav-item" data-view="agent" onclick="showView('agent')">Active Agent</div>
+      <div class="nav-item" data-view="settings" onclick="showView('settings')">Settings</div>
+      <div class="sidebar-footer">
+        <button class="btn btn-sm btn-danger" style="width:100%" onclick="logout()">Logout</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <h2 id="viewTitle">Dashboard</h2>
+        <div class="user-chip" id="userChip"></div>
+      </div>
+
+      <!-- DASHBOARD VIEW -->
+      <section id="view-dashboard" class="view">
+        <div class="grid">
+          <div class="card">
+            <h3>WhatsApp Status</h3>
+            <span class="badge off" id="waStatusBadge">Not Connected</span>
+            <p class="muted">Business number connect karein</p>
+          </div>
+          <div class="card">
+            <h3>Products</h3>
+            <div class="big" id="statProducts">0</div>
+            <p class="muted">Total products</p>
+          </div>
+          <div class="card">
+            <h3>Orders</h3>
+            <div class="big" id="statOrders">0</div>
+            <p class="muted">Total orders</p>
+          </div>
+          <div class="card">
+            <h3>Agent Queries</h3>
+            <div class="big" id="statQueries">0</div>
+            <p class="muted">Customer messages handled</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">System Flow</div>
+          <div class="flow">
+            <div class="flow-step">Login / Register</div><span class="flow-arrow">?</span>
+            <div class="flow-step">Dashboard</div><span class="flow-arrow">?</span>
+            <div class="flow-step">WhatsApp API</div><span class="flow-arrow">?</span>
+            <div class="flow-step">Active Agent</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- WHATSAPP API VIEW -->
+      <section id="view-whatsapp" class="view hidden">
+        <div class="card">
+          <div class="card-title">WhatsApp Cloud API Credentials</div>
+          <p class="muted" style="margin-bottom:12px">Ye credentials sirf aap ke account se linked honge.</p>
+          <form onsubmit="saveWhatsApp(event)">
+            <label>Phone Number ID</label>
+            <input id="waPhoneId" required />
+            <label>Access Token</label>
+            <input id="waToken" type="password" required />
+            <button class="btn btn-wide" type="submit">Save & Connect</button>
+          </form>
+          <div id="waMsg" class="msg hidden"></div>
+        </div>
+      </section>
+
+      <!-- PRODUCTS VIEW -->
+      <section id="view-products" class="view hidden">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-title">Add Product</div>
+            <form onsubmit="addProduct(event)">
+              <label>Product Name</label>
+              <input id="pName" required />
+              <label>Price (PKR)</label>
+              <input id="pPrice" type="number" min="0" step="0.01" required />
+              <label>Stock</label>
+              <input id="pStock" type="number" min="0" required />
+              <label>Description</label>
+              <textarea id="pDesc" rows="3"></textarea>
+              <button class="btn btn-wide" type="submit">Add Product</button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-title">Product List</div>
+            <table>
+              <thead><tr><th>Name</th><th>Price</th><th>Stock</th><th></th></tr></thead>
+              <tbody id="productRows"><tr><td colspan="4" class="muted">Abhi koi product nahi</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ORDERS VIEW -->
+      <section id="view-orders" class="view hidden">
+        <div class="card">
+          <div class="card-title">Orders</div>
+          <table>
+            <thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th>Status</th></tr></thead>
+            <tbody id="orderRows"><tr><td colspan="4" class="muted">Abhi koi order nahi</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- RETURNS VIEW -->
+      <section id="view-returns" class="view hidden">
+        <div class="card">
+          <div class="card-title">Return / Refund Requests</div>
+          <table>
+            <thead><tr><th>Return ID</th><th>Order ID</th><th>Wajah</th><th>Status</th></tr></thead>
+            <tbody id="returnRows"><tr><td colspan="4" class="muted">Abhi koi return nahi</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ACTIVE AGENT VIEW -->
+      <section id="view-agent" class="view hidden">
+        <div class="grid">
+          <div class="card"><h3>Product Questions</h3><span class="badge on">Active</span><p class="muted">Customers ke product sawalon ka jawab</p></div>
+          <div class="card"><h3>Order Placement</h3><span class="badge on">Active</span><p class="muted">WhatsApp par order lena</p></div>
+          <div class="card"><h3>Order Tracking</h3><span class="badge on">Active</span><p class="muted">Order status batana</p></div>
+          <div class="card"><h3>Returns & Refunds</h3><span class="badge on">Active</span><p class="muted">Return/refund requests</p></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS VIEW -->
+      <section id="view-settings" class="view hidden">
+        <div class="card">
+          <div class="card-title">Settings</div>
+          <label>Business Name</label>
+          <input id="bizName" placeholder="Aap ka business ka naam" />
+          <label>Agent Language</label>
+          <select id="agentLang">
+            <option>Urdu / Roman Urdu</option>
+            <option>English</option>
+            <option>Mixed</option>
+          </select>
+          <button class="btn btn-wide" onclick="saveSettings()">Save Settings</button>
+          <div id="settingsMsg" class="msg hidden"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+<script>
+  // ================= CONFIG =================
+const API_BASE = ""
+  const PRODUCTS_API = "/products";
+  const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
+  const RETURN_STATUSES = ["requested", "approved", "rejected", "refunded"];
+
+  // ================= STATE =================
+  let token = localStorage.getItem("wa_token") || null;
+  let currentUser = localStorage.getItem("wa_email") || null;
+  let products = [];
+  let orders = [];
+  let returns = [];
+
+  // ================= HELPERS =================
+  function showMsg(id, text, type) {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.className = "msg " + type;
+    el.classList.remove("hidden");
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str ?? "";
+    return div.innerHTML;
+  }
+
+  async function api(path, options = {}) {
+    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+    if (token) headers["Authorization"] = "Bearer " + token;
+
+    const res = await fetch(API_BASE + path, { ...options, headers });
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+
+    if (!res.ok) {
+      let detail = "Kuch masla hua";
+      if (data && data.detail) {
+        detail = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+      }
+      throw new Error(detail);
+    }
+    return data;
+  }
+
+  // ================= AUTH =================
+  function switchAuthTab(tab) {
+    const isLogin = tab === "login";
+    document.getElementById("loginForm").classList.toggle("hidden", !isLogin);
+    document.getElementById("registerForm").classList.toggle("hidden", isLogin);
+    document.getElementById("tabLogin").classList.toggle("active", isLogin);
+    document.getElementById("tabRegister").classList.toggle("active", !isLogin);
+    document.getElementById("authMsg").classList.add("hidden");
+  }
+
+  async function handleRegister(e) {
+    e.preventDefault();
+    const btn = document.getElementById("registerBtn");
+    btn.disabled = true;
+    try {
+      await api("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          email: document.getElementById("regEmail").value,
+          password: document.getElementById("regPassword").value
+        })
+      });
+      showMsg("authMsg", "Registration ho gayi! Ab login karein.", "success");
+      switchAuthTab("login");
+    } catch (err) {
+      showMsg("authMsg", err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    const btn = document.getElementById("loginBtn");
+    const email = document.getElementById("loginEmail").value;
+    btn.disabled = true;
+    try {
+      const data = await api("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email,
+          password: document.getElementById("loginPassword").value
+        })
+      });
+      token = data.access_token;
+      currentUser = email;
+      localStorage.setItem("wa_token", token);
+      localStorage.setItem("wa_email", email);
+      enterDashboard();
+    } catch (err) {
+      showMsg("authMsg", err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function logout() {
+    token = null;
+    currentUser = null;
+    products = [];
+    orders = [];
+    returns = [];
+    localStorage.removeItem("wa_token");
+    localStorage.removeItem("wa_email");
+    document.getElementById("dashScreen").classList.add("hidden");
+    document.getElementById("authScreen").classList.remove("hidden");
+  }
+
+  // ================= DASHBOARD =================
+  function enterDashboard() {
+    document.getElementById("authScreen").classList.add("hidden");
+    document.getElementById("dashScreen").classList.remove("hidden");
+    document.getElementById("userChip").textContent = currentUser ? "Logged in: " + currentUser : "";
+    showView("dashboard");
+    loadProducts();
+    loadWhatsAppStatus();
+    loadOrders();
+  }
+
+  const viewTitles = {
+    dashboard: "Dashboard",
+    whatsapp: "WhatsApp API",
+    products: "Products",
+    orders: "Orders",
+    returns: "Returns",
+    agent: "Active Agent",
+    settings: "Settings"
+  };
+
+  function showView(name) {
+    document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
+    document.getElementById("view-" + name).classList.remove("hidden");
+    document.querySelectorAll(".nav-item").forEach(n =>
+      n.classList.toggle("active", n.dataset.view === name)
+    );
+    document.getElementById("viewTitle").textContent = viewTitles[name];
+    if (name === "orders") loadOrders();
+    if (name === "returns") loadReturns();
+  }
+
+  // ================= WHATSAPP =================
+  async function loadWhatsAppStatus() {
+    try {
+      const data = await api("/whatsapp/status");
+      const badge = document.getElementById("waStatusBadge");
+      if (data.connected) {
+        badge.textContent = "Connected";
+        badge.className = "badge on";
+        document.getElementById("waPhoneId").value = data.phone_number_id || "";
+      } else {
+        badge.textContent = "Not Connected";
+        badge.className = "badge off";
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function saveWhatsApp(e) {
+    e.preventDefault();
+    const body = {
+      phone_number_id: document.getElementById("waPhoneId").value.trim(),
+      access_token: document.getElementById("waToken").value.trim()
+    };
+    try {
+      const data = await api("/whatsapp/connect", { method: "PUT", body: JSON.stringify(body) });
+      showMsg("waMsg", data.message, "success");
+      document.getElementById("waToken").value = "";
+      await loadWhatsAppStatus();
+    } catch (err) {
+      showMsg("waMsg", err.message, "error");
+    }
+  }
+
+  // ================= PRODUCTS =================
+  async function loadProducts() {
+    try {
+      products = await api(PRODUCTS_API + "/");
+      renderProducts();
+      renderStats();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function addProduct(e) {
+    e.preventDefault();
+    const body = {
+      name: document.getElementById("pName").value,
+      price: parseFloat(document.getElementById("pPrice").value),
+      stock: parseInt(document.getElementById("pStock").value, 10),
+      description: document.getElementById("pDesc").value
+    };
+    try {
+      await api(PRODUCTS_API + "/", { method: "POST", body: JSON.stringify(body) });
+      e.target.reset();
+      await loadProducts();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function deleteProduct(id) {
+    if (!confirm("Ye product delete karna hai?")) return;
+    try {
+      await api(`${PRODUCTS_API}/${id}`, { method: "DELETE" });
+      await loadProducts();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  function renderProducts() {
+    const tbody = document.getElementById("productRows");
+    if (products.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" class="muted">Abhi koi product nahi</td></tr>';
+      return;
+    }
+    tbody.innerHTML = products.map(p => `
+      <tr>
+        <td>${escapeHtml(p.name)}</td>
+        <td>PKR ${escapeHtml(p.price)}</td>
+        <td>${escapeHtml(p.stock)}</td>
+        <td><button class="btn btn-sm btn-danger" onclick="deleteProduct(${Number(p.id)})">Delete</button></td>
+      </tr>`).join("");
+  }
+
+  function renderStats() {
+    document.getElementById("statProducts").textContent = products.length;
+  }
+
+  // ================= ORDERS =================
+  async function loadOrders() {
+    try {
+      products = await api(PRODUCTS_API + "/");
+      orders = await api("/orders/");
+      renderOrders();
+      renderStats();
+      document.getElementById("statOrders").textContent = orders.length;
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function productName(id) {
+    const p = products.find(x => x.id === id);
+    return p ? p.name : "-";
+  }
+
+  function renderOrders() {
+    const tbody = document.getElementById("orderRows");
+    if (orders.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" class="muted">Abhi koi order nahi</td></tr>';
+      return;
+    }
+    tbody.innerHTML = orders.map(o => `
+      <tr>
+        <td>#${Number(o.id)}</td>
+        <td>${escapeHtml(o.customer_phone)}</td>
+        <td>${escapeHtml(productName(o.product_id))}</td>
+        <td>
+          <select onchange="updateOrderStatus(${Number(o.id)}, this.value)">
+            ${ORDER_STATUSES.map(s => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+        </td>
+      </tr>`).join("");
+  }
+
+  async function updateOrderStatus(id, status) {
+    try {
+      await api(`/orders/${id}/status?status=${encodeURIComponent(status)}`, { method: "PATCH" });
+      await loadOrders();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  // ================= RETURNS =================
+  async function loadReturns() {
+    try {
+      returns = await api("/returns/");
+      renderReturns();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function renderReturns() {
+    const tbody = document.getElementById("returnRows");
+    if (returns.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" class="muted">Abhi koi return nahi</td></tr>';
+      return;
+    }
+    tbody.innerHTML = returns.map(r => `
+      <tr>
+        <td>#${Number(r.id)}</td>
+        <td>#${Number(r.order_id)}</td>
+        <td>${escapeHtml(r.reason)}</td>
+        <td>
+          <select onchange="updateReturnStatus(${Number(r.id)}, this.value)">
+            ${RETURN_STATUSES.map(s => `<option ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+        </td>
+      </tr>`).join("");
+  }
+
+  async function updateReturnStatus(id, status) {
+    try {
+      await api(`/returns/${id}/status?status=${encodeURIComponent(status)}`, { method: "PATCH" });
+      await loadReturns();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  // ================= SETTINGS =================
+  function saveSettings() {
+    showMsg("settingsMsg", "Settings save ho gayi.", "success");
+  }
+
+  // ================= INIT =================
+  if (token) {
+    enterDashboard();
+  }
+</script>
+</body>
+</html>
