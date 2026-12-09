@@ -1,16 +1,14 @@
+from ai_service import get_ai_reply
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-import asyncio
 import os
 import traceback
 from pathlib import Path
-from typing import Any
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from dotenv import load_dotenv
 
@@ -23,24 +21,14 @@ PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "").strip()
 WEBHOOK_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "").strip()
 GRAPH_URL = f"https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages"
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = "gemini-3.5-flash-lite"
-GEMINI_MAX_ATTEMPTS = 3
-GEMINI_RETRY_CODES = {429, 503}
-
-SYSTEM_PROMPT = """Tum ek WhatsApp customer support assistant ho.
-Sirf in products ki maloomat use karo:
-- Shoes: Rs 3000, stock 10
-- T-shirt: Rs 1200, stock 25
-Agar koi maloomat na ho to customer ko kaho ke staff se rabta karein.
-Chhote aur dostana jawab do. Roman Urdu mein jawab do."""
-
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="frontend"), name="static")
+
 
 @app.get("/dashboard")
 def dashboard():
     return FileResponse("frontend/index.html")
+
 
 # ---- CORS: frontend (file:// ya localhost) ko backend se baat karne ki ijazat ----
 app.add_middleware(
@@ -116,53 +104,12 @@ async def post_to_meta(payload: dict):
     return data
 
 
-async def ask_gemini(question: str) -> str:
-    if not GEMINI_API_KEY:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY set nahi hai")
-
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
-    headers = {
-        "x-goog-api-key": GEMINI_API_KEY,
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-        "contents": [{"role": "user", "parts": [{"text": question}]}],
-    }
-
-    data: Any = {}
-    resp: httpx.Response | None = None
-    async with httpx.AsyncClient(timeout=60) as client:
-        for attempt in range(1, GEMINI_MAX_ATTEMPTS + 1):
-            try:
-                resp = await client.post(url, headers=headers, json=payload)
-            except httpx.HTTPError as e:
-                # network / timeout error
-                if attempt == GEMINI_MAX_ATTEMPTS:
-                    raise HTTPException(status_code=502, detail=f"Gemini connection error: {e}")
-                await asyncio.sleep(2 ** attempt)
-                continue
-
-            try:
-                data = resp.json()
-            except ValueError:
-                data = {"raw": resp.text}
-
-            if resp.status_code not in GEMINI_RETRY_CODES or attempt == GEMINI_MAX_ATTEMPTS:
-                break
-
-            # 503 / 429: thori der baad dobara try karein (2s, phir 4s)
-            await asyncio.sleep(2 ** attempt)
-
-    assert resp is not None
-
-    if resp.status_code != 200:
-        raise HTTPException(status_code=resp.status_code, detail=data)
-
+async def ask_ai(question: str) -> str:
+    """OpenAI se jawab lete hain (ai_service.py mein SYSTEM_PROMPT use hota hai)."""
     try:
-        return data["candidates"][0]["content"]["parts"][0]["text"]
-    except (KeyError, IndexError, TypeError):
-        raise HTTPException(status_code=500, detail=f"Gemini ka response samajh nahi aaya: {data}")
+        return get_ai_reply(question)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"AI error: {e}")
 
 
 @app.post("/send-message")
@@ -192,7 +139,7 @@ async def send_template(req: SendTemplateRequest):
 
 @app.post("/ai-reply")
 async def ai_reply(req: AIReplyRequest):
-    answer = await ask_gemini(req.question)
+    answer = await ask_ai(req.question)
 
     send_result = await post_to_meta({
         "messaging_product": "whatsapp",
@@ -216,9 +163,9 @@ async def verify_webhook(
 
 
 async def handle_message(sender: str, text: str):
-    """Background mein: Gemini se jawab lo aur WhatsApp par bhejo."""
+    """Background mein: AI se jawab lo aur WhatsApp par bhejo."""
     try:
-        answer = await ask_gemini(text)
+        answer = await ask_ai(text)
         await post_to_meta({
             "messaging_product": "whatsapp",
             "to": sender,
@@ -226,7 +173,8 @@ async def handle_message(sender: str, text: str):
             "text": {"body": answer},
         })
     except Exception as e:
-        print("Reply error:", e)
+        print("Reply error:", repr(e))
+        traceback.print_exc()
 
 
 @app.post("/webhook")
