@@ -10,3 +10,5 @@ node_modules/
 WhatsApp-Business-Agent/
 venv/
 __pycache__/
+.vercel
+.env*

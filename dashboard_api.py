@@ -1,29 +1,27 @@
-import hashlib
 import os
-import secrets
 
 import psycopg
 from psycopg.rows import dict_row
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+
+from app.models import User
+from app.security import get_current_user
 
 load_dotenv()
 DATABASE_URL = os.getenv("DATABASE_URL")
 router = APIRouter()
-sessions: dict[str, str] = {}
 
 
 def get_db():
     if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL set nahi hai")
+        raise RuntimeError("DATABASE_URL is not set")
     return psycopg.connect(DATABASE_URL, row_factory=dict_row)
 
 
 def init_db():
     conn = get_db()
-    conn.execute("""CREATE TABLE IF NOT EXISTS users(
-        id SERIAL PRIMARY KEY, email TEXT UNIQUE, password_hash TEXT)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS products(
         id SERIAL PRIMARY KEY, name TEXT, price REAL, stock INTEGER, description TEXT)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS orders(
@@ -32,6 +30,20 @@ def init_db():
         id SERIAL PRIMARY KEY, order_id INTEGER, reason TEXT, status TEXT DEFAULT 'requested')""")
     conn.execute("""CREATE TABLE IF NOT EXISTS settings(
         key TEXT PRIMARY KEY, value TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS wa_settings(
+        owner_id INTEGER PRIMARY KEY,
+        phone_number_id TEXT,
+        waba_id TEXT,
+        access_token TEXT,
+        verify_token TEXT)""")
+
+    conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS description TEXT")
+    conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS stock INTEGER")
+    conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS owner_id INTEGER")
+    # Purani table mein owner_id NOT NULL tha; use optional kar dein
+    conn.execute("ALTER TABLE products ALTER COLUMN owner_id DROP NOT NULL")
+    conn.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS quantity INTEGER DEFAULT 1")
+
     conn.commit()
     conn.close()
 
@@ -39,20 +51,36 @@ def init_db():
 init_db()
 
 
-def hash_pw(pw: str) -> str:
-    return hashlib.pbkdf2_hmac("sha256", pw.encode(), b"wa-agent-salt", 100000).hex()
+def current_user(user: User = Depends(get_current_user)) -> User:
+    """Logged-in user ka poora object wapas deta hai."""
+    return user
 
 
-def current_user(authorization: str = Header(None)) -> str:
-    token = (authorization or "").replace("Bearer ", "").strip()
-    if token not in sessions:
-        raise HTTPException(status_code=401, detail="Pehle login karein")
-    return sessions[token]
+# ---------- WhatsApp settings helpers (main.py bhi inhe use karta hai) ----------
+
+def get_wa_by_owner(owner_id: int):
+    conn = get_db()
+    row = conn.execute("SELECT * FROM wa_settings WHERE owner_id = %s", (owner_id,)).fetchone()
+    conn.close()
+    return row
 
 
-class AuthIn(BaseModel):
-    email: str
-    password: str
+def get_wa_by_phone_id(phone_number_id: str):
+    conn = get_db()
+    row = conn.execute(
+        "SELECT * FROM wa_settings WHERE phone_number_id = %s", (phone_number_id,)
+    ).fetchone()
+    conn.close()
+    return row
+
+
+def get_wa_by_verify_token(verify_token: str):
+    conn = get_db()
+    row = conn.execute(
+        "SELECT * FROM wa_settings WHERE verify_token = %s", (verify_token,)
+    ).fetchone()
+    conn.close()
+    return row
 
 
 class ProductIn(BaseModel):
@@ -73,65 +101,47 @@ class ReturnIn(BaseModel):
 
 class WAConnectIn(BaseModel):
     phone_number_id: str
+    waba_id: str = ""
     access_token: str
-
-
-@router.post("/auth/register")
-def register(body: AuthIn):
-    conn = get_db()
-    try:
-        conn.execute("INSERT INTO users(email, password_hash) VALUES (%s, %s)",
-                     (body.email, hash_pw(body.password)))
-        conn.commit()
-    except psycopg.errors.UniqueViolation:
-        raise HTTPException(status_code=400, detail="Ye email pehle se registered hai")
-    finally:
-        conn.close()
-    return {"message": "registered"}
-
-
-@router.post("/auth/login")
-def login(body: AuthIn):
-    conn = get_db()
-    row = conn.execute("SELECT * FROM users WHERE email = %s", (body.email,)).fetchone()
-    conn.close()
-    if not row or row["password_hash"] != hash_pw(body.password):
-        raise HTTPException(status_code=401, detail="Email ya password galat hai")
-    token = secrets.token_urlsafe(32)
-    sessions[token] = body.email
-    return {"access_token": token, "token_type": "bearer"}
+    verify_token: str
 
 
 @router.get("/products/")
-def list_products(user: str = Depends(current_user)):
+def list_products(user: User = Depends(current_user)):
     conn = get_db()
-    rows = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    rows = conn.execute(
+        "SELECT * FROM products WHERE owner_id = %s ORDER BY id DESC", (user.id,)
+    ).fetchall()
     conn.close()
     return rows
 
 
 @router.post("/products/")
-def add_product(p: ProductIn, user: str = Depends(current_user)):
+def add_product(p: ProductIn, user: User = Depends(current_user)):
     conn = get_db()
     row = conn.execute(
-        "INSERT INTO products(name, price, stock, description) VALUES (%s, %s, %s, %s) RETURNING id",
-        (p.name, p.price, p.stock, p.description)).fetchone()
+        "INSERT INTO products(name, price, stock, description, owner_id) "
+        "VALUES (%s, %s, %s, %s, %s) RETURNING id",
+        (p.name, p.price, p.stock, p.description, user.id)).fetchone()
     conn.commit()
     conn.close()
     return {"id": row["id"], **p.model_dump()}
 
 
 @router.delete("/products/{pid}")
-def delete_product(pid: int, user: str = Depends(current_user)):
+def delete_product(pid: int, user: User = Depends(current_user)):
     conn = get_db()
-    conn.execute("DELETE FROM products WHERE id = %s", (pid,))
+    cur = conn.execute("DELETE FROM products WHERE id = %s AND owner_id = %s", (pid, user.id))
+    deleted = cur.rowcount
     conn.commit()
     conn.close()
+    if deleted == 0:
+        raise HTTPException(status_code=404, detail="Product nahi mila ya aap ka nahi hai")
     return {"message": "deleted"}
 
 
 @router.get("/orders/")
-def list_orders(user: str = Depends(current_user)):
+def list_orders(user: User = Depends(current_user)):
     conn = get_db()
     rows = conn.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
     conn.close()
@@ -139,7 +149,7 @@ def list_orders(user: str = Depends(current_user)):
 
 
 @router.put("/orders/{oid}/status")
-def update_order_status(oid: int, body: OrderStatusIn, user: str = Depends(current_user)):
+def update_order_status(oid: int, body: OrderStatusIn, user: User = Depends(current_user)):
     conn = get_db()
     conn.execute("UPDATE orders SET status = %s WHERE id = %s", (body.status, oid))
     conn.commit()
@@ -148,7 +158,7 @@ def update_order_status(oid: int, body: OrderStatusIn, user: str = Depends(curre
 
 
 @router.get("/returns/")
-def list_returns(user: str = Depends(current_user)):
+def list_returns(user: User = Depends(current_user)):
     conn = get_db()
     rows = conn.execute("SELECT * FROM returns ORDER BY id DESC").fetchall()
     conn.close()
@@ -156,7 +166,7 @@ def list_returns(user: str = Depends(current_user)):
 
 
 @router.post("/returns/")
-def add_return(body: ReturnIn, user: str = Depends(current_user)):
+def add_return(body: ReturnIn, user: User = Depends(current_user)):
     conn = get_db()
     row = conn.execute(
         "INSERT INTO returns(order_id, reason) VALUES (%s, %s) RETURNING id",
@@ -167,7 +177,7 @@ def add_return(body: ReturnIn, user: str = Depends(current_user)):
 
 
 @router.put("/returns/{rid}/status")
-def update_return_status(rid: int, body: OrderStatusIn, user: str = Depends(current_user)):
+def update_return_status(rid: int, body: OrderStatusIn, user: User = Depends(current_user)):
     conn = get_db()
     conn.execute("UPDATE returns SET status = %s WHERE id = %s", (body.status, rid))
     conn.commit()
@@ -176,25 +186,33 @@ def update_return_status(rid: int, body: OrderStatusIn, user: str = Depends(curr
 
 
 @router.get("/whatsapp/status")
-def whatsapp_status(user: str = Depends(current_user)):
-    conn = get_db()
-    rows = {r["key"]: r["value"] for r in
-            conn.execute("SELECT key, value FROM settings").fetchall()}
-    conn.close()
-    phone = rows.get("phone_number_id", "")
-    token = rows.get("access_token", "")
-    return {"connected": bool(phone and token), "phone_number_id": phone}
+def whatsapp_status(user: User = Depends(current_user)):
+    row = get_wa_by_owner(user.id)
+    connected = bool(row and row["phone_number_id"] and row["access_token"])
+    return {"connected": connected, "phone_number_id": row["phone_number_id"] if row else ""}
 
 
 @router.put("/whatsapp/connect")
-def whatsapp_connect(body: WAConnectIn, user: str = Depends(current_user)):
+def whatsapp_connect(body: WAConnectIn, user: User = Depends(current_user)):
+    # Verify token dusre user ka nahi hona chahiye, warna webhook ghalat user ko milega
+    other = get_wa_by_verify_token(body.verify_token)
+    if other and other["owner_id"] != user.id:
+        raise HTTPException(
+            status_code=400,
+            detail="Ye Verify Token kisi aur account mein use ho raha hai. Naya token likhein.",
+        )
+
     conn = get_db()
     conn.execute(
-        "INSERT INTO settings(key, value) VALUES ('phone_number_id', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", (body.phone_number_id,))
-    conn.execute(
-        "INSERT INTO settings(key, value) VALUES ('access_token', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", (body.access_token,))
+        """INSERT INTO wa_settings(owner_id, phone_number_id, waba_id, access_token, verify_token)
+           VALUES (%s, %s, %s, %s, %s)
+           ON CONFLICT (owner_id) DO UPDATE SET
+             phone_number_id = EXCLUDED.phone_number_id,
+             waba_id = EXCLUDED.waba_id,
+             access_token = EXCLUDED.access_token,
+             verify_token = EXCLUDED.verify_token""",
+        (user.id, body.phone_number_id, body.waba_id, body.access_token, body.verify_token),
+    )
     conn.commit()
     conn.close()
-    return {"message": "WhatsApp credentials save ho gaye"}
+    return {"message": "WhatsApp credentials saved"}

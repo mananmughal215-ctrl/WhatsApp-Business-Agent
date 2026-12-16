@@ -1,643 +1,524 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WhatsApp Business AI Agent</title>
-  <style>
-    :root {
-      --primary: #25d366;
-      --primary-dark: #128c7e;
-      --bg: #f0f2f5;
-      --card: #ffffff;
-      --text: #1f2937;
-      --muted: #6b7280;
-      --border: #e5e7eb;
-      --danger: #dc2626;
-      --sidebar: #111b21;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-    }
-    .hidden { display: none !important; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WhatsApp Business AI Agent - Dashboard</title>
+<style>
+:root{--bg:#f4f6f8;--surface:#fff;--text:#1d2630;--muted:#6b7785;--line:#e3e8ee;--green:#25d366;--green-dark:#128c4a;--blue:#2f6fed;--warn:#f0a500;--danger:#e5484d;--sidebar:#0f2a22}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1419;--surface:#17202a;--text:#e6edf3;--muted:#8b98a5;--line:#243140}}
+:root[data-theme="dark"]{--bg:#0e1419;--surface:#17202a;--text:#e6edf3;--muted:#8b98a5;--line:#243140}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+#app{display:flex;min-height:100vh}
+aside{width:230px;background:var(--sidebar);color:#cfe9dc;padding:20px 14px;flex-shrink:0;display:flex;flex-direction:column}
+aside h1{font-size:15px;margin:0 0 24px;color:#fff}
+aside button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:14px;margin-bottom:4px}
+aside button.active,aside button:hover{background:rgba(255,255,255,.1);color:#fff}
+.side-user{margin-top:auto;padding:12px;border-top:1px solid rgba(255,255,255,.12);font-size:13px}
+.side-user strong{display:block;color:#fff;margin-bottom:2px}
+.side-user small{color:#9fc7b4;display:block;margin-bottom:10px;word-break:break-all}
+.logout{background:rgba(229,72,77,.15)!important;color:#ffb4b6!important}
+main{flex:1;padding:24px;min-width:0}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px}
+header h2{margin:0;font-size:22px}
+.badge{padding:4px 10px;border-radius:99px;font-size:12px;font-weight:600}
+.on{background:#e3f8ec;color:var(--green-dark)}
+.off{background:#fde8e8;color:var(--danger)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.card .value{font-size:26px;font-weight:700;margin-top:6px}
+.section{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+.section h3{margin:0 0 14px;font-size:16px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:14px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.btn{margin-top:14px;background:var(--green-dark);color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600}
+.btn.secondary{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.full{width:100%}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
+.modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.module{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg)}
+.module strong{display:block;margin-bottom:4px}
+.module small{color:var(--muted)}
+.hidden{display:none!important}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.toggle:last-child{border-bottom:0}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
 
-    .auth-wrapper {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, var(--primary-dark), var(--primary));
-      padding: 20px;
-    }
-    .auth-card {
-      background: var(--card);
-      width: 100%;
-      max-width: 400px;
-      border-radius: 14px;
-      padding: 32px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
-    }
-    .auth-card h1 { font-size: 22px; margin-bottom: 4px; }
-    .auth-card p.sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
-    .tab-btn {
-      flex: 1; padding: 10px; border: 1px solid var(--border);
-      background: #fff; border-radius: 8px; cursor: pointer; font-weight: 600;
-    }
-    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+/* AUTH */
+#auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg)}
+.auth-card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px}
+.auth-card .brand{font-size:18px;font-weight:700;margin:0 0 4px}
+.auth-card .sub{font-size:13px;color:var(--muted);margin:0 0 18px}
+.tabs{display:flex;gap:6px;margin-bottom:6px}
+.tab{flex:1;padding:9px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--text);cursor:pointer;font-weight:600;font-size:14px}
+.tab.active{background:var(--green-dark);color:#fff;border-color:var(--green-dark)}
+.err{color:var(--danger);font-size:13px;min-height:18px;margin-top:10px}
 
-    label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
-    input, textarea, select {
-      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
-      border-radius: 8px; font-size: 14px; font-family: inherit;
-    }
-    input:focus, textarea:focus, select:focus { outline: 2px solid var(--primary); border-color: transparent; }
-    .btn {
-      width: 100%; margin-top: 18px; padding: 11px; border: none; border-radius: 8px;
-      background: var(--primary-dark); color: #fff; font-weight: 600; cursor: pointer; font-size: 15px;
-    }
-    .btn:hover { opacity: 0.92; }
-    .btn-sm { width: auto; margin-top: 0; padding: 8px 14px; font-size: 13px; }
-    .btn-danger { background: var(--danger); }
-    .btn-wide { max-width: 220px; }
-    .msg { margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
-    .msg.error { background: #fee2e2; color: var(--danger); }
-    .msg.success { background: #dcfce7; color: #166534; }
-
-    .layout { display: flex; min-height: 100vh; }
-    .sidebar {
-      width: 240px; background: var(--sidebar); color: #e9edef;
-      padding: 20px 0; flex-shrink: 0; display: flex; flex-direction: column;
-    }
-    .brand { padding: 0 20px 20px; font-size: 17px; font-weight: 700; color: var(--primary); border-bottom: 1px solid #222d34; }
-    .nav-item {
-      padding: 12px 20px; cursor: pointer; font-size: 14px; color: #aebac1;
-      border-left: 3px solid transparent;
-    }
-    .nav-item:hover { background: #202c33; color: #fff; }
-    .nav-item.active { background: #202c33; color: #fff; border-left-color: var(--primary); }
-    .sidebar-footer { margin-top: auto; padding: 20px; }
-    .main { flex: 1; padding: 28px; overflow-x: auto; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-    .topbar h2 { font-size: 22px; }
-    .user-chip { font-size: 14px; color: var(--muted); }
-
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .card {
-      background: var(--card); border-radius: 12px; padding: 20px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid var(--border);
-    }
-    .card h3 { font-size: 15px; margin-bottom: 8px; }
-    .card .big { font-size: 28px; font-weight: 700; color: var(--primary-dark); }
-    .card .muted { color: var(--muted); font-size: 13px; margin-top: 4px; }
-    .card-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
-
-    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-    .badge.on { background: #dcfce7; color: #166534; }
-    .badge.off { background: #fee2e2; color: #991b1b; }
-
-    table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; font-size: 13px; }
-
-    .flow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .flow-step {
-      padding: 10px 14px; background: #ecfdf5; border: 1px solid #a7f3d0;
-      border-radius: 8px; font-size: 13px; font-weight: 600; color: #065f46;
-    }
-    .flow-arrow { color: var(--muted); }
-
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 800px) {
-      .layout { flex-direction: column; }
-      .sidebar { width: 100%; flex-direction: row; overflow-x: auto; padding: 0; }
-      .brand { display: none; }
-      .nav-item { border-left: none; border-bottom: 3px solid transparent; white-space: nowrap; }
-      .nav-item.active { border-bottom-color: var(--primary); }
-      .sidebar-footer { display: none; }
-      .two-col { grid-template-columns: 1fr; }
-    }
-  </style>
+@media (max-width:700px){#app{flex-direction:column}aside{width:100%}}
+</style>
 </head>
 <body>
 
-  <!-- ============ AUTH SCREEN ============ -->
-  <div id="authScreen" class="auth-wrapper">
-    <div class="auth-card">
-      <h1>WhatsApp AI Agent</h1>
-      <p class="sub">Apna business dashboard access karein</p>
+<!-- AUTH SCREEN -->
+<div id="auth">
+  <div class="auth-card">
+    <p class="brand">WA Business Agent</p>
+    <p class="sub">Run your AI sales agent on WhatsApp</p>
 
-      <div class="tabs">
-        <button class="tab-btn active" id="tabLogin" onclick="switchAuthTab('login')">Login</button>
-        <button class="tab-btn" id="tabRegister" onclick="switchAuthTab('register')">Register</button>
-      </div>
-
-      <form id="loginForm" onsubmit="handleLogin(event)">
-        <label for="loginEmail">Email</label>
-        <input type="email" id="loginEmail" required />
-        <label for="loginPassword">Password</label>
-        <input type="password" id="loginPassword" required />
-        <button class="btn" type="submit" id="loginBtn">Login</button>
-      </form>
-
-      <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
-        <label for="regEmail">Email</label>
-        <input type="email" id="regEmail" required />
-        <label for="regPassword">Password</label>
-        <input type="password" id="regPassword" minlength="6" required />
-        <button class="btn" type="submit" id="registerBtn">Register</button>
-      </form>
-
-      <div id="authMsg" class="msg hidden"></div>
+    <div class="tabs">
+      <button class="tab active" id="tabLogin" type="button">Login</button>
+      <button class="tab" id="tabRegister" type="button">Register</button>
     </div>
+
+    <form id="loginForm" novalidate>
+      <label for="loginEmail">Email</label>
+      <input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="email">
+      <label for="loginPass">Password</label>
+      <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password">
+      <button class="btn full" type="submit">Login</button>
+      <div class="err" id="loginErr"></div>
+    </form>
+
+    <form id="registerForm" class="hidden" novalidate>
+      <label for="regName">Full name</label>
+      <input id="regName" placeholder="Your full name" autocomplete="name">
+      <label for="regBiz">Business name</label>
+      <input id="regBiz" placeholder="Your business name">
+      <label for="regEmail">Email</label>
+      <input id="regEmail" type="email" placeholder="you@example.com" autocomplete="email">
+      <label for="regPass">Password (min 6 characters)</label>
+      <input id="regPass" type="password" placeholder="Password" autocomplete="new-password">
+      <label for="regPass2">Confirm password</label>
+      <input id="regPass2" type="password" placeholder="Re-enter password" autocomplete="new-password">
+      <button class="btn full" type="submit">Create account</button>
+      <div class="err" id="regErr"></div>
+    </form>
   </div>
+</div>
 
-  <!-- ============ DASHBOARD ============ -->
-  <div id="dashScreen" class="layout hidden">
-    <aside class="sidebar">
-      <div class="brand">WA AI Agent</div>
-      <div class="nav-item active" data-view="dashboard" onclick="showView('dashboard')">Dashboard</div>
-      <div class="nav-item" data-view="whatsapp" onclick="showView('whatsapp')">WhatsApp API</div>
-      <div class="nav-item" data-view="products" onclick="showView('products')">Products</div>
-      <div class="nav-item" data-view="orders" onclick="showView('orders')">Orders</div>
-      <div class="nav-item" data-view="returns" onclick="showView('returns')">Returns</div>
-      <div class="nav-item" data-view="agent" onclick="showView('agent')">Active Agent</div>
-      <div class="nav-item" data-view="settings" onclick="showView('settings')">Settings</div>
-      <div class="sidebar-footer">
-        <button class="btn btn-sm btn-danger" style="width:100%" onclick="logout()">Logout</button>
+<!-- MAIN APP -->
+<div id="app" class="hidden">
+  <aside>
+    <h1>WA Business Agent</h1>
+    <button class="nav active" data-view="overview">Overview</button>
+    <button class="nav" data-view="whatsapp">WhatsApp API</button>
+    <button class="nav" data-view="products">Products</button>
+    <button class="nav" data-view="agent">AI Agent</button>
+    <button class="nav" data-view="orders">Orders</button>
+    <button class="nav" data-view="settings">Settings</button>
+
+    <div class="side-user">
+      <strong id="sideName">-</strong>
+      <small id="sideEmail">-</small>
+      <button class="logout" id="btnLogout">Logout</button>
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <h2 id="title">Overview</h2>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <span id="waStatus" class="badge off">WhatsApp: Not connected</span>
+        <button class="btn secondary" id="btnLogoutTop" style="margin-top:0">Logout</button>
       </div>
-    </aside>
+    </header>
 
-    <main class="main">
-      <div class="topbar">
-        <h2 id="viewTitle">Dashboard</h2>
-        <div class="user-chip" id="userChip"></div>
+    <!-- OVERVIEW -->
+    <section data-panel="overview">
+      <div class="grid">
+        <div class="card"><div class="label">Products</div><div class="value" id="kProducts">0</div></div>
+        <div class="card"><div class="label">Orders</div><div class="value" id="kOrders">0</div></div>
+        <div class="card"><div class="label">Questions answered</div><div class="value" id="kQuestions">0</div></div>
+        <div class="card"><div class="label">Returns / Refunds</div><div class="value" id="kReturns">0</div></div>
       </div>
+      <div class="section">
+        <h3>Setup progress</h3>
+        <div class="toggle"><span>1. Account registered and logged in</span><span class="badge on">Done</span></div>
+        <div class="toggle"><span>2. WhatsApp Business API connected</span><span id="stepWa" class="badge off">Pending</span></div>
+        <div class="toggle"><span>3. Products added</span><span id="stepProd" class="badge off">Pending</span></div>
+        <div class="toggle"><span>4. AI agent active</span><span id="stepAgent" class="badge off">Pending</span></div>
+      </div>
+    </section>
 
-      <!-- DASHBOARD VIEW -->
-      <section id="view-dashboard" class="view">
-        <div class="grid">
-          <div class="card">
-            <h3>WhatsApp Status</h3>
-            <span class="badge off" id="waStatusBadge">Not Connected</span>
-            <p class="muted">Business number connect karein</p>
-          </div>
-          <div class="card">
-            <h3>Products</h3>
-            <div class="big" id="statProducts">0</div>
-            <p class="muted">Total products</p>
-          </div>
-          <div class="card">
-            <h3>Orders</h3>
-            <div class="big" id="statOrders">0</div>
-            <p class="muted">Total orders</p>
-          </div>
-          <div class="card">
-            <h3>Agent Queries</h3>
-            <div class="big" id="statQueries">0</div>
-            <p class="muted">Customer messages handled</p>
-          </div>
+    <!-- WHATSAPP API -->
+    <section data-panel="whatsapp" class="hidden">
+      <div class="section">
+        <h3>Connect your WhatsApp Business number</h3>
+        <div class="row">
+          <div><label>Phone Number ID</label><input id="waPhoneId" placeholder="e.g. 106540352242922"></div>
+          <div><label>WhatsApp Business Account ID</label><input id="waAccId" placeholder="e.g. 102290129340398"></div>
+          <div><label>Permanent Access Token</label><input id="waToken" type="password" placeholder="EAAG..."></div>
+          <div><label>Webhook Verify Token</label><input id="waVerify" placeholder="any secret string"></div>
         </div>
+        <p class="hint">Webhook URL to paste in Meta: https://your-domain.com/webhook/whatsapp</p>
+        <button class="btn" id="btnConnect">Save and connect</button>
+      </div>
+    </section>
 
-        <div class="card">
-          <div class="card-title">System Flow</div>
-          <div class="flow">
-            <div class="flow-step">Login / Register</div><span class="flow-arrow">?</span>
-            <div class="flow-step">Dashboard</div><span class="flow-arrow">?</span>
-            <div class="flow-step">WhatsApp API</div><span class="flow-arrow">?</span>
-            <div class="flow-step">Active Agent</div>
-          </div>
+    <!-- PRODUCTS -->
+    <section data-panel="products" class="hidden">
+      <div class="section">
+        <h3>Add product</h3>
+        <div class="row">
+          <div><label>Name</label><input id="pName" placeholder="Product name"></div>
+          <div><label>Price (PKR)</label><input id="pPrice" type="number" min="0" placeholder="0"></div>
+          <div><label>Stock</label><input id="pStock" type="number" min="0" placeholder="0"></div>
+          <div><label>Description</label><input id="pDesc" placeholder="Short description"></div>
         </div>
-      </section>
+        <button class="btn" id="btnAddProduct">Add product</button>
+        <button class="btn secondary" id="btnSeed">Seed sample products</button>
+      </div>
+      <div class="section">
+        <h3>Product list</h3>
+        <table><thead><tr><th>Name</th><th>Price</th><th>Stock</th><th>Description</th><th></th></tr></thead>
+        <tbody id="productRows"></tbody></table>
+      </div>
+    </section>
 
-      <!-- WHATSAPP API VIEW -->
-      <section id="view-whatsapp" class="view hidden">
-        <div class="card">
-          <div class="card-title">WhatsApp Cloud API Credentials</div>
-          <p class="muted" style="margin-bottom:12px">Ye credentials sirf aap ke account se linked honge.</p>
-          <form onsubmit="saveWhatsApp(event)">
-            <label>Phone Number ID</label>
-            <input id="waPhoneId" required />
-            <label>Access Token</label>
-            <input id="waToken" type="password" required />
-            <button class="btn btn-wide" type="submit">Save & Connect</button>
-          </form>
-          <div id="waMsg" class="msg hidden"></div>
+    <!-- AGENT -->
+    <section data-panel="agent" class="hidden">
+      <div class="section">
+        <h3>Active WhatsApp agent</h3>
+        <div class="toggle"><span>Agent status</span>
+          <button class="btn" id="btnAgent" style="margin-top:0">Activate agent</button></div>
+        <p class="hint">The agent answers customers on your connected WhatsApp number using your product list.</p>
+      </div>
+      <div class="section">
+        <h3>Agent modules</h3>
+        <div class="modules">
+          <div class="module"><strong>Questions</strong><small>Answers product and store questions</small></div>
+          <div class="module"><strong>Orders</strong><small>Takes order placement from chat</small></div>
+          <div class="module"><strong>Track</strong><small>Shares order status by order ID</small></div>
+          <div class="module"><strong>Return / Refund</strong><small>Starts return and refund requests</small></div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- PRODUCTS VIEW -->
-      <section id="view-products" class="view hidden">
-        <div class="two-col">
-          <div class="card">
-            <div class="card-title">Add Product</div>
-            <form onsubmit="addProduct(event)">
-              <label>Product Name</label>
-              <input id="pName" required />
-              <label>Price (PKR)</label>
-              <input id="pPrice" type="number" min="0" step="0.01" required />
-              <label>Stock</label>
-              <input id="pStock" type="number" min="0" required />
-              <label>Description</label>
-              <textarea id="pDesc" rows="3"></textarea>
-              <button class="btn btn-wide" type="submit">Add Product</button>
-            </form>
-          </div>
-          <div class="card">
-            <div class="card-title">Product List</div>
-            <table>
-              <thead><tr><th>Name</th><th>Price</th><th>Stock</th><th></th></tr></thead>
-              <tbody id="productRows"><tr><td colspan="4" class="muted">Abhi koi product nahi</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+    <!-- ORDERS -->
+    <section data-panel="orders" class="hidden">
+      <div class="section">
+        <h3>Recent orders</h3>
+        <table><thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th>Status</th></tr></thead>
+        <tbody id="orderRows"></tbody></table>
+      </div>
+    </section>
 
-      <!-- ORDERS VIEW -->
-      <section id="view-orders" class="view hidden">
-        <div class="card">
-          <div class="card-title">Orders</div>
-          <table>
-            <thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th>Status</th></tr></thead>
-            <tbody id="orderRows"><tr><td colspan="4" class="muted">Abhi koi order nahi</td></tr></tbody>
-          </table>
+    <!-- SETTINGS -->
+    <section data-panel="settings" class="hidden">
+      <div class="section">
+        <h3>Business profile</h3>
+        <div class="row">
+          <div><label>Business name</label><input id="bizName" placeholder="Your business name"></div>
+          <div><label>Support phone</label><input id="bizPhone" placeholder="+92..."></div>
+          <div><label>Return window (days)</label><input id="bizReturn" type="number" value="7"></div>
         </div>
-      </section>
-
-      <!-- RETURNS VIEW -->
-      <section id="view-returns" class="view hidden">
-        <div class="card">
-          <div class="card-title">Return / Refund Requests</div>
-          <table>
-            <thead><tr><th>Return ID</th><th>Order ID</th><th>Wajah</th><th>Status</th></tr></thead>
-            <tbody id="returnRows"><tr><td colspan="4" class="muted">Abhi koi return nahi</td></tr></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- ACTIVE AGENT VIEW -->
-      <section id="view-agent" class="view hidden">
-        <div class="grid">
-          <div class="card"><h3>Product Questions</h3><span class="badge on">Active</span><p class="muted">Customers ke product sawalon ka jawab</p></div>
-          <div class="card"><h3>Order Placement</h3><span class="badge on">Active</span><p class="muted">WhatsApp par order lena</p></div>
-          <div class="card"><h3>Order Tracking</h3><span class="badge on">Active</span><p class="muted">Order status batana</p></div>
-          <div class="card"><h3>Returns & Refunds</h3><span class="badge on">Active</span><p class="muted">Return/refund requests</p></div>
-        </div>
-      </section>
-
-      <!-- SETTINGS VIEW -->
-      <section id="view-settings" class="view hidden">
-        <div class="card">
-          <div class="card-title">Settings</div>
-          <label>Business Name</label>
-          <input id="bizName" placeholder="Aap ka business ka naam" />
-          <label>Agent Language</label>
-          <select id="agentLang">
-            <option>Urdu / Roman Urdu</option>
-            <option>English</option>
-            <option>Mixed</option>
-          </select>
-          <button class="btn btn-wide" onclick="saveSettings()">Save Settings</button>
-          <div id="settingsMsg" class="msg hidden"></div>
-        </div>
-      </section>
-    </main>
-  </div>
+        <button class="btn" id="btnSaveBiz">Save</button>
+      </div>
+    </section>
+  </main>
+</div>
 
 <script>
-  // ================= CONFIG =================
-const API_BASE = ""
-  const PRODUCTS_API = "/products";
-  const ORDER_STATUSES = ["pending", "confirmed", "shipped", "delivered", "cancelled"];
-  const RETURN_STATUSES = ["requested", "approved", "rejected", "refunded"];
+const API_URL = "http://127.0.0.1:8001";
+const $ = id => document.getElementById(id);
 
-  // ================= STATE =================
-  let token = localStorage.getItem("wa_token") || null;
-  let currentUser = localStorage.getItem("wa_email") || null;
-  let products = [];
-  let orders = [];
-  let returns = [];
+let token = localStorage.getItem("wa_token");
+let currentUser = null;
 
-  // ================= HELPERS =================
-  function showMsg(id, text, type) {
-    const el = document.getElementById(id);
-    el.textContent = text;
-    el.className = "msg " + type;
-    el.classList.remove("hidden");
+const state = { waConnected:false, agentActive:false, products:[], orders:[], returns:[], questions:0 };
+const titles = { overview:"Overview", whatsapp:"WhatsApp API", products:"Products", agent:"AI Agent", orders:"Orders", settings:"Settings" };
+
+/* ---------- API helper ---------- */
+async function api(path, options = {}) {
+  const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+  if (token) headers["Authorization"] = "Bearer " + token;
+
+  const res = await fetch(API_URL + path, { ...options, headers });
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+
+  if (!res.ok) {
+    let msg = "Request failed";
+    if (data && typeof data.detail === "string") msg = data.detail;
+    else if (data && Array.isArray(data.detail)) msg = data.detail.map(d => d.msg).join(", ");
+    else if (data && data.error) msg = data.error;
+    throw new Error(msg);
   }
+  return data;
+}
 
-  function escapeHtml(str) {
-    const div = document.createElement("div");
-    div.textContent = str ?? "";
-    return div.innerHTML;
+/* ---------- AUTH ---------- */
+function setAuthMode(mode){
+  const isLogin = mode === "login";
+  $("tabLogin").classList.toggle("active", isLogin);
+  $("tabRegister").classList.toggle("active", !isLogin);
+  $("loginForm").classList.toggle("hidden", !isLogin);
+  $("registerForm").classList.toggle("hidden", isLogin);
+  $("loginErr").textContent = "";
+  $("regErr").textContent = "";
+}
+$("tabLogin").addEventListener("click", () => setAuthMode("login"));
+$("tabRegister").addEventListener("click", () => setAuthMode("register"));
+
+const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+
+async function fetchAndLogin(email, password){
+  const data = await api("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  token = data.access_token;
+  localStorage.setItem("wa_token", token);
+  const me = await api("/auth/me");
+  loginAs({ name: me.full_name, business: me.business_name, email: me.email });
+}
+
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("loginErr").textContent = "";
+  const email = $("loginEmail").value.trim().toLowerCase();
+  const pass = $("loginPass").value;
+  if(!email || !pass){ $("loginErr").textContent = "Email and password are required."; return; }
+  if(!emailOk(email)){ $("loginErr").textContent = "Please enter a valid email."; return; }
+
+  try {
+    await fetchAndLogin(email, pass);
+  } catch (err) {
+    $("loginErr").textContent = err.message;
   }
+});
 
-  async function api(path, options = {}) {
-    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-    if (token) headers["Authorization"] = "Bearer " + token;
+$("registerForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("regErr").textContent = "";
+  const name = $("regName").value.trim();
+  const biz = $("regBiz").value.trim();
+  const email = $("regEmail").value.trim().toLowerCase();
+  const pass = $("regPass").value;
+  const pass2 = $("regPass2").value;
 
-    const res = await fetch(API_BASE + path, { ...options, headers });
-    let data = null;
-    try { data = await res.json(); } catch (_) {}
+  if(!name || !biz || !email || !pass || !pass2){ $("regErr").textContent = "Please fill in all fields."; return; }
+  if(!emailOk(email)){ $("regErr").textContent = "Please enter a valid email."; return; }
+  if(pass.length < 6){ $("regErr").textContent = "Password must be at least 6 characters."; return; }
+  if(pass !== pass2){ $("regErr").textContent = "Passwords do not match."; return; }
 
-    if (!res.ok) {
-      let detail = "Kuch masla hua";
-      if (data && data.detail) {
-        detail = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
-      }
-      throw new Error(detail);
-    }
-    return data;
+  try {
+    await api("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ full_name: name, business_name: biz, email, password: pass }),
+    });
+    $("registerForm").reset();
+    await fetchAndLogin(email, pass);
+  } catch (err) {
+    $("regErr").textContent = err.message;
   }
+});
 
-  // ================= AUTH =================
-  function switchAuthTab(tab) {
-    const isLogin = tab === "login";
-    document.getElementById("loginForm").classList.toggle("hidden", !isLogin);
-    document.getElementById("registerForm").classList.toggle("hidden", isLogin);
-    document.getElementById("tabLogin").classList.toggle("active", isLogin);
-    document.getElementById("tabRegister").classList.toggle("active", !isLogin);
-    document.getElementById("authMsg").classList.add("hidden");
+function loginAs(user){
+  currentUser = user;
+  $("sideName").textContent = user.name;
+  $("sideEmail").textContent = user.email;
+  $("bizName").value = user.business;
+  $("auth").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("loginForm").reset();
+  show("overview");
+  loadData();
+}
+
+function logout(){
+  token = null;
+  currentUser = null;
+  localStorage.removeItem("wa_token");
+  $("app").classList.add("hidden");
+  $("auth").classList.remove("hidden");
+  setAuthMode("login");
+}
+$("btnLogout").addEventListener("click", logout);
+$("btnLogoutTop").addEventListener("click", logout);
+
+/* ---------- DATA FROM BACKEND ---------- */
+async function loadData(){
+  try {
+    const [products, orders, returns, wa] = await Promise.all([
+      api("/products/"),
+      api("/orders/"),
+      api("/returns/"),
+      api("/whatsapp/status"),
+    ]);
+    state.products = products.map(p => ({
+      id: p.id, name: p.name, price: p.price, stock: p.stock, desc: p.description || "-"
+    }));
+    state.orders = orders;
+    state.returns = returns;
+    state.waConnected = wa.connected;
+    render();
+  } catch (err) {
+    alert("Could not load data from server: " + err.message);
   }
+}
 
-  async function handleRegister(e) {
-    e.preventDefault();
-    const btn = document.getElementById("registerBtn");
-    btn.disabled = true;
-    try {
-      await api("/auth/register", {
-        method: "POST",
-        body: JSON.stringify({
-          email: document.getElementById("regEmail").value,
-          password: document.getElementById("regPassword").value
-        })
-      });
-      showMsg("authMsg", "Registration ho gayi! Ab login karein.", "success");
-      switchAuthTab("login");
-    } catch (err) {
-      showMsg("authMsg", err.message, "error");
-    } finally {
-      btn.disabled = false;
-    }
+/* ---------- UI ---------- */
+function show(view){
+  document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hidden", p.dataset.panel !== view));
+  document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+  $("title").textContent = titles[view];
+}
+document.querySelectorAll(".nav").forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
+
+function setStep(id, done){
+  const el = $(id);
+  el.textContent = done ? "Done" : "Pending";
+  el.className = "badge " + (done ? "on" : "off");
+}
+
+function render(){
+  $("kProducts").textContent = state.products.length;
+  $("kOrders").textContent = state.orders.length;
+  $("kQuestions").textContent = state.questions;
+  $("kReturns").textContent = state.returns.length;
+
+  const ws = $("waStatus");
+  ws.textContent = state.waConnected ? "WhatsApp: Connected" : "WhatsApp: Not connected";
+  ws.className = "badge " + (state.waConnected ? "on" : "off");
+
+  setStep("stepWa", state.waConnected);
+  setStep("stepProd", state.products.length > 0);
+  setStep("stepAgent", state.agentActive);
+
+  const btn = $("btnAgent");
+  btn.textContent = state.agentActive ? "Deactivate agent" : "Activate agent";
+  btn.classList.toggle("secondary", state.agentActive);
+
+  const rows = $("productRows");
+  rows.innerHTML = "";
+  if(!state.products.length){
+    rows.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">No products yet</td></tr>';
   }
+  state.products.forEach(p => {
+    const tr = document.createElement("tr");
+    [p.name, "PKR " + p.price, p.stock, p.desc].forEach(v => {
+      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    });
+    const actTd = document.createElement("td");
+    const delBtn = document.createElement("button");
+    delBtn.className = "btn secondary";
+    delBtn.style.marginTop = "0";
+    delBtn.textContent = "Delete";
+    delBtn.addEventListener("click", () => deleteProduct(p.id, p.name));
+    actTd.appendChild(delBtn);
+    tr.appendChild(actTd);
+    rows.appendChild(tr);
+  });
 
-  async function handleLogin(e) {
-    e.preventDefault();
-    const btn = document.getElementById("loginBtn");
-    const email = document.getElementById("loginEmail").value;
-    btn.disabled = true;
-    try {
-      const data = await api("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({
-          email,
-          password: document.getElementById("loginPassword").value
-        })
-      });
-      token = data.access_token;
-      currentUser = email;
-      localStorage.setItem("wa_token", token);
-      localStorage.setItem("wa_email", email);
-      enterDashboard();
-    } catch (err) {
-      showMsg("authMsg", err.message, "error");
-    } finally {
-      btn.disabled = false;
-    }
+  const orderRows = $("orderRows");
+  orderRows.innerHTML = "";
+  if(!state.orders.length){
+    orderRows.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">No orders yet</td></tr>';
   }
+  state.orders.forEach(o => {
+    const tr = document.createElement("tr");
+    [o.id, o.customer_phone || "-", o.product_id || "-", o.status].forEach(v => {
+      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    });
+    orderRows.appendChild(tr);
+  });
+}
 
-  function logout() {
-    token = null;
-    currentUser = null;
-    products = [];
-    orders = [];
-    returns = [];
+/* ---------- WHATSAPP ---------- */
+$("btnConnect").addEventListener("click", async () => {
+  const phone = $("waPhoneId").value.trim();
+  const accessToken = $("waToken").value.trim();
+  if(!phone || !accessToken){ alert("Phone Number ID and Access Token are required."); return; }
+  try {
+    await api("/whatsapp/connect", {
+      method: "PUT",
+      body: JSON.stringify({ phone_number_id: phone, access_token: accessToken }),
+    });
+    state.waConnected = true;
+    render();
+    alert("WhatsApp credentials saved.");
+  } catch (err) {
+    alert("Error: " + err.message);
+  }
+});
+
+/* ---------- PRODUCTS ---------- */
+async function createProduct(p){
+  await api("/products/", { method: "POST", body: JSON.stringify(p) });
+}
+
+async function deleteProduct(id, name){
+  if(!confirm(`"${name}" delete karna hai?`)) return;
+  try {
+    await api(`/products/${id}`, { method: "DELETE" });
+    await loadData();
+  } catch (err) {
+    alert("Error: " + err.message);
+  }
+}
+
+$("btnAddProduct").addEventListener("click", async () => {
+  const name = $("pName").value.trim();
+  if(!name){ alert("Product name is required."); return; }
+  try {
+    await createProduct({
+      name,
+      price: parseFloat($("pPrice").value) || 0,
+      stock: parseInt($("pStock").value, 10) || 0,
+      description: $("pDesc").value.trim(),
+    });
+    ["pName","pPrice","pStock","pDesc"].forEach(id => $(id).value = "");
+    await loadData();
+  } catch (err) {
+    alert("Error: " + err.message);
+  }
+});
+
+$("btnSeed").addEventListener("click", async () => {
+  const samples = [
+    { name:"Wireless Earbuds", price:3500, stock:12, description:"Bluetooth 5.3, 24h battery" },
+    { name:"Phone Case", price:800, stock:40, description:"Shockproof, multiple models" },
+    { name:"USB-C Cable", price:500, stock:25, description:"1 metre, fast charging" }
+  ];
+  try {
+    for (const p of samples) await createProduct(p);
+    await loadData();
+  } catch (err) {
+    alert("Error: " + err.message);
+  }
+});
+
+/* ---------- AGENT (client-side only for now) ---------- */
+$("btnAgent").addEventListener("click", () => {
+  if(!state.agentActive && !state.waConnected){ alert("Connect WhatsApp API first."); return; }
+  state.agentActive = !state.agentActive;
+  render();
+});
+
+/* ---------- SETTINGS (no backend endpoint yet) ---------- */
+$("btnSaveBiz").addEventListener("click", () => {
+  if(currentUser){ currentUser.business = $("bizName").value.trim() || currentUser.business; }
+  alert("Saved on this screen only. A backend endpoint for business profile is still needed.");
+});
+
+/* ---------- START ---------- */
+(async function init(){
+  if(!token){ render(); return; }
+  try {
+    const me = await api("/auth/me");
+    loginAs({ name: me.full_name, business: me.business_name, email: me.email });
+  } catch (err) {
     localStorage.removeItem("wa_token");
-    localStorage.removeItem("wa_email");
-    document.getElementById("dashScreen").classList.add("hidden");
-    document.getElementById("authScreen").classList.remove("hidden");
+    token = null;
+    render();
   }
-
-  // ================= DASHBOARD =================
-  function enterDashboard() {
-    document.getElementById("authScreen").classList.add("hidden");
-    document.getElementById("dashScreen").classList.remove("hidden");
-    document.getElementById("userChip").textContent = currentUser ? "Logged in: " + currentUser : "";
-    showView("dashboard");
-    loadProducts();
-    loadWhatsAppStatus();
-    loadOrders();
-  }
-
-  const viewTitles = {
-    dashboard: "Dashboard",
-    whatsapp: "WhatsApp API",
-    products: "Products",
-    orders: "Orders",
-    returns: "Returns",
-    agent: "Active Agent",
-    settings: "Settings"
-  };
-
-  function showView(name) {
-    document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
-    document.getElementById("view-" + name).classList.remove("hidden");
-    document.querySelectorAll(".nav-item").forEach(n =>
-      n.classList.toggle("active", n.dataset.view === name)
-    );
-    document.getElementById("viewTitle").textContent = viewTitles[name];
-    if (name === "orders") loadOrders();
-    if (name === "returns") loadReturns();
-  }
-
-  // ================= WHATSAPP =================
-  async function loadWhatsAppStatus() {
-    try {
-      const data = await api("/whatsapp/status");
-      const badge = document.getElementById("waStatusBadge");
-      if (data.connected) {
-        badge.textContent = "Connected";
-        badge.className = "badge on";
-        document.getElementById("waPhoneId").value = data.phone_number_id || "";
-      } else {
-        badge.textContent = "Not Connected";
-        badge.className = "badge off";
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  async function saveWhatsApp(e) {
-    e.preventDefault();
-    const body = {
-      phone_number_id: document.getElementById("waPhoneId").value.trim(),
-      access_token: document.getElementById("waToken").value.trim()
-    };
-    try {
-      const data = await api("/whatsapp/connect", { method: "PUT", body: JSON.stringify(body) });
-      showMsg("waMsg", data.message, "success");
-      document.getElementById("waToken").value = "";
-      await loadWhatsAppStatus();
-    } catch (err) {
-      showMsg("waMsg", err.message, "error");
-    }
-  }
-
-  // ================= PRODUCTS =================
-  async function loadProducts() {
-    try {
-      products = await api(PRODUCTS_API + "/");
-      renderProducts();
-      renderStats();
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  async function addProduct(e) {
-    e.preventDefault();
-    const body = {
-      name: document.getElementById("pName").value,
-      price: parseFloat(document.getElementById("pPrice").value),
-      stock: parseInt(document.getElementById("pStock").value, 10),
-      description: document.getElementById("pDesc").value
-    };
-    try {
-      await api(PRODUCTS_API + "/", { method: "POST", body: JSON.stringify(body) });
-      e.target.reset();
-      await loadProducts();
-    } catch (err) {
-      alert(err.message);
-    }
-  }
-
-  async function deleteProduct(id) {
-    if (!confirm("Ye product delete karna hai?")) return;
-    try {
-      await api(`${PRODUCTS_API}/${id}`, { method: "DELETE" });
-      await loadProducts();
-    } catch (err) {
-      alert(err.message);
-    }
-  }
-
-  function renderProducts() {
-    const tbody = document.getElementById("productRows");
-    if (products.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="muted">Abhi koi product nahi</td></tr>';
-      return;
-    }
-    tbody.innerHTML = products.map(p => `
-      <tr>
-        <td>${escapeHtml(p.name)}</td>
-        <td>PKR ${escapeHtml(p.price)}</td>
-        <td>${escapeHtml(p.stock)}</td>
-        <td><button class="btn btn-sm btn-danger" onclick="deleteProduct(${Number(p.id)})">Delete</button></td>
-      </tr>`).join("");
-  }
-
-  function renderStats() {
-    document.getElementById("statProducts").textContent = products.length;
-  }
-
-  // ================= ORDERS =================
-  async function loadOrders() {
-    try {
-      products = await api(PRODUCTS_API + "/");
-      orders = await api("/orders/");
-      renderOrders();
-      renderStats();
-      document.getElementById("statOrders").textContent = orders.length;
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  function productName(id) {
-    const p = products.find(x => x.id === id);
-    return p ? p.name : "-";
-  }
-
-  function renderOrders() {
-    const tbody = document.getElementById("orderRows");
-    if (orders.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="muted">Abhi koi order nahi</td></tr>';
-      return;
-    }
-    tbody.innerHTML = orders.map(o => `
-      <tr>
-        <td>#${Number(o.id)}</td>
-        <td>${escapeHtml(o.customer_phone)}</td>
-        <td>${escapeHtml(productName(o.product_id))}</td>
-        <td>
-          <select onchange="updateOrderStatus(${Number(o.id)}, this.value)">
-            ${ORDER_STATUSES.map(s => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
-          </select>
-        </td>
-      </tr>`).join("");
-  }
-
-  async function updateOrderStatus(id, status) {
-    try {
-      await api(`/orders/${id}/status?status=${encodeURIComponent(status)}`, { method: "PATCH" });
-      await loadOrders();
-    } catch (err) {
-      alert(err.message);
-    }
-  }
-
-  // ================= RETURNS =================
-  async function loadReturns() {
-    try {
-      returns = await api("/returns/");
-      renderReturns();
-    } catch (err) {
-      console.error(err);
-    }
-  }
-
-  function renderReturns() {
-    const tbody = document.getElementById("returnRows");
-    if (returns.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="muted">Abhi koi return nahi</td></tr>';
-      return;
-    }
-    tbody.innerHTML = returns.map(r => `
-      <tr>
-        <td>#${Number(r.id)}</td>
-        <td>#${Number(r.order_id)}</td>
-        <td>${escapeHtml(r.reason)}</td>
-        <td>
-          <select onchange="updateReturnStatus(${Number(r.id)}, this.value)">
-            ${RETURN_STATUSES.map(s => `<option ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}
-          </select>
-        </td>
-      </tr>`).join("");
-  }
-
-  async function updateReturnStatus(id, status) {
-    try {
-      await api(`/returns/${id}/status?status=${encodeURIComponent(status)}`, { method: "PATCH" });
-      await loadReturns();
-    } catch (err) {
-      alert(err.message);
-    }
-  }
-
-  // ================= SETTINGS =================
-  function saveSettings() {
-    showMsg("settingsMsg", "Settings save ho gayi.", "success");
-  }
-
-  // ================= INIT =================
-  if (token) {
-    enterDashboard();
-  }
+})();
 </script>
 </body>
 </html>

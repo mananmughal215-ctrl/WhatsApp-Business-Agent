@@ -1,7 +1,6 @@
 import os
-import sqlite3
-from pathlib import Path
 
+import psycopg
 from dotenv import load_dotenv
 from openai import OpenAI
 
@@ -11,47 +10,47 @@ client = OpenAI(
     base_url="https://api.groq.com/openai/v1",
 )
 
-DB_PATH = Path(__file__).parent / "dashboard.db"
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 
-def load_products() -> list[tuple]:
-    """dashboard.db ki products table se naam, price, stock, description lo."""
+def load_products(owner_id: int) -> list[tuple]:
+    """Sirf is user (owner_id) ke products Neon PostgreSQL se lata hai."""
     try:
-        conn = sqlite3.connect(DB_PATH)
-        rows = conn.execute(
-            "SELECT name, price, stock, description FROM products ORDER BY id"
-        ).fetchall()
-        conn.close()
-        return rows
-    except sqlite3.Error as e:
+        with psycopg.connect(DATABASE_URL) as conn:
+            return conn.execute(
+                "SELECT name, price, stock, description FROM products "
+                "WHERE owner_id = %s ORDER BY id",
+                (owner_id,),
+            ).fetchall()
+    except psycopg.Error as e:
         print("DB error:", e)
         return []
 
 
-def build_system_prompt() -> str:
+def build_system_prompt(owner_id: int) -> str:
     lines = []
-    for name, price, stock, description in load_products():
-        line = f"- {name}: Rs {price:g}, stock {stock}"
+    for name, price, stock, description in load_products(owner_id):
+        line = f"- {name}: PKR {price:g}, stock {stock}"
         if description:
             line += f" ({description})"
         lines.append(line)
 
-    products_text = "\n".join(lines) if lines else "- Abhi koi product list mein nahi hai"
+    products_text = "\n".join(lines) if lines else "- No products are listed yet"
 
-    return f"""Tum ek WhatsApp customer support assistant ho.
-Sirf in products ki maloomat use karo:
+    return f"""You are a WhatsApp customer support assistant.
+Only use the product information below:
 {products_text}
-Agar stock 0 ho to customer ko batao ke ye product abhi available nahi.
-Agar koi maloomat na ho to customer ko kaho ke staff se rabta karein.
-Chhote aur dostana jawab do. Roman Urdu mein jawab do.
-Sirf final jawab do, koi soch ya explanation nahi."""
+If stock is 0, tell the customer the product is currently not available.
+If you do not have the information, tell the customer to contact our staff.
+Give short and friendly answers. Reply in English.
+Give only the final answer, with no thinking or explanation."""
 
 
-def get_ai_reply(user_message: str) -> str:
+def get_ai_reply(user_message: str, owner_id: int) -> str:
     response = client.chat.completions.create(
         model="openai/gpt-oss-20b",
         messages=[
-            {"role": "system", "content": build_system_prompt()},
+            {"role": "system", "content": build_system_prompt(owner_id)},
             {"role": "user", "content": user_message},
         ],
     )
