@@ -155,7 +155,7 @@ th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
           <div><label>Permanent Access Token</label><input id="waToken" type="password" placeholder="EAAG..."></div>
           <div><label>Webhook Verify Token</label><input id="waVerify" placeholder="any secret string"></div>
         </div>
-        <p class="hint">Webhook URL to paste in Meta: https://your-domain.com/webhook/whatsapp</p>
+        <p class="hint">Webhook URL to paste in Meta: https://your-domain.com/webhook</p>
         <button class="btn" id="btnConnect">Save and connect</button>
       </div>
     </section>
@@ -224,7 +224,7 @@ th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
 </div>
 
 <script>
-const API_URL = "http://127.0.0.1:8001";
+const API_URL = "";
 const $ = id => document.getElementById(id);
 
 let token = localStorage.getItem("wa_token");
@@ -432,14 +432,18 @@ function render(){
 
 /* ---------- WHATSAPP ---------- */
 $("btnConnect").addEventListener("click", async () => {
-  const phone = $("waPhoneId").value.trim();
-  const accessToken = $("waToken").value.trim();
-  if(!phone || !accessToken){ alert("Phone Number ID and Access Token are required."); return; }
+  const body = {
+    phone_number_id: $("waPhoneId").value.trim(),
+    waba_id: $("waAccId").value.trim(),
+    access_token: $("waToken").value.trim(),
+    verify_token: $("waVerify").value.trim(),
+  };
+  if(!body.phone_number_id || !body.access_token || !body.verify_token){
+    alert("Phone Number ID, Access Token aur Webhook Verify Token zaroori hain.");
+    return;
+  }
   try {
-    await api("/whatsapp/connect", {
-      method: "PUT",
-      body: JSON.stringify({ phone_number_id: phone, access_token: accessToken }),
-    });
+    await api("/whatsapp/connect", { method: "PUT", body: JSON.stringify(body) });
     state.waConnected = true;
     render();
     alert("WhatsApp credentials saved.");
